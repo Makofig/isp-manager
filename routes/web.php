@@ -7,6 +7,7 @@ use App\Http\Controllers\contractController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\paymentController;
+use App\Http\Controllers\PublicPaymentController;
 use App\Http\Controllers\quotaController;
 use App\Livewire\QuotaCreate;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,13 @@ Route::get('/health', HealthController::class)->name('health');
 Route::get('/', function () {
     return view('welcome');
 })->middleware('throttle:api');
+
+// Public payment page. The opaque token is the only credential.
+Route::middleware('throttle:10,1')->group(function () {
+    Route::get('/p/{token}', [PublicPaymentController::class, 'show'])->name('pay.show');
+    Route::post('/p/{token}/pay', [PublicPaymentController::class, 'pay'])->name('pay.checkout');
+    Route::get('/p/{token}/gracias', [PublicPaymentController::class, 'thanks'])->name('pay.thanks');
+});
 
 Route::middleware([
     'auth:sanctum',
