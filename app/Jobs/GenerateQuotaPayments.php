@@ -3,15 +3,19 @@
 namespace App\Jobs;
 
 use App\Models\Client;
+use App\Models\Payments;
 use App\Models\Quota;
 use App\Models\User;
 use App\Notifications\QuotaGenerated;
+use App\Services\Payments\DueDateCalculator;
+use App\Services\Payments\MpPricingService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 class GenerateQuotaPayments implements ShouldQueue
 {
@@ -36,27 +40,48 @@ class GenerateQuotaPayments implements ShouldQueue
      */
     public function handle(): void
     {
-        $processed = 0;
         $quota = Quota::find($this->quotaId);
 
         if (! $quota) {
             return;
         }
 
+        $dueDate = app(DueDateCalculator::class)->forQuota($quota)->toDateString();
+        $pricing = app(MpPricingService::class);
+        $processed = 0;
+
         // Chunked processing for large client lists
         Client::with('contract')
-            ->chunk(100, function ($clients) use (&$processed) {
+            ->chunk(100, function ($clients) use (&$processed, $quota, $dueDate, $pricing) {
                 foreach ($clients as $client) {
-                    \App\Models\Payments::create([
-                        'id_cliente' => $client->id,
-                        'id_cuota' => $this->quotaId,
-                        'num_cuotas' => now()->month,
-                        'costo' => $client->contract?->costo ?? 0,
-                        'abonado' => 0,
-                        'estado' => 0,
-                        'fecha_pago' => null,
-                        'comentario' => null,
-                    ]);
+                    $base = (float) ($client->contract?->costo ?? 0);
+
+                    // Prefer the price stored on the plan; fall back to
+                    // recalculating it when the plan predates the column.
+                    $gross = $client->contract?->costo_mp !== null
+                        ? (float) $client->contract->costo_mp
+                        : $pricing->grossFor($base);
+
+                    // firstOrCreate keeps the job idempotent: re-running it
+                    // never duplicates a client's debt for the same quota.
+                    Payments::firstOrCreate(
+                        [
+                            'id_cliente' => $client->id,
+                            'id_cuota' => $quota->id,
+                        ],
+                        [
+                            'costo' => $base,
+                            'abonado' => 0,
+                            'recargo_mp' => round($gross - $base, 2),
+                            'monto_mp' => $gross,
+                            'estado' => 0,
+                            'estado_cobro' => 'pendiente',
+                            'fecha_vencimiento' => $dueDate,
+                            'fecha_pago' => null,
+                            'comentario' => null,
+                            'token' => Str::random(48),
+                        ]
+                    );
 
                     $processed++;
                 }

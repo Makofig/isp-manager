@@ -34,10 +34,11 @@ class RemindOverduePayments extends Command
     {
         $days = (int) $this->option('days');
 
-        // Find unpaid payments older than N days
+        // Find unpaid payments whose due date has passed
         $overduePayments = Payments::where('estado', 0)
             ->whereNull('fecha_pago')
-            ->where('created_at', '<', now()->subDays($days))
+            ->whereNotNull('fecha_vencimiento')
+            ->whereDate('fecha_vencimiento', '<=', now()->subDays($days)->toDateString())
             ->with('clients')
             ->get();
 
@@ -50,7 +51,7 @@ class RemindOverduePayments extends Command
         $count = 0;
 
         foreach ($overduePayments as $payment) {
-            $daysOverdue = (int) $payment->created_at->diffInDays(now());
+            $daysOverdue = (int) $payment->fecha_vencimiento->startOfDay()->diffInDays(now()->startOfDay());
 
             // Notify only admin users
             $admins = User::where('role', 'admin')->get();

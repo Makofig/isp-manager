@@ -18,6 +18,8 @@ class QuotaGenerationService
      * - Only ONE quota per month (enforced by unique constraint)
      * - Quota must exist BEFORE generating payments
      * - If quota already exists, no action is taken
+     * - The payment job is dispatched AFTER the transaction commits, so the
+     *   worker can never run before the quota is visible.
      *
      * @param  int  $year  The year (e.g. 2025)
      * @param  int  $month  The month (1-12)
@@ -32,7 +34,7 @@ class QuotaGenerationService
             throw new InvalidArgumentException("Mes inválido: {$month}. Debe ser entre 1 y 12.");
         }
 
-        return DB::transaction(function () use ($year, $month) {
+        $result = DB::transaction(function () use ($year, $month) {
             // Check if quota already exists for this month and year
             // lockForUpdate prevents race conditions
             $existing = Quota::where('numero', $month)
@@ -41,39 +43,48 @@ class QuotaGenerationService
                 ->first();
 
             if ($existing) {
-                Log::info("Cuota ya existe para mes {$month}/{$year}", [
-                    'quota_id' => $existing->id,
-                ]);
-
-                return [
-                    'created' => false,
-                    'quota' => $existing,
-                    'message' => "La cuota ya existe para el período {$month}/{$year}.",
-                ];
+                return ['created' => false, 'quota' => $existing];
             }
-
-            // Create the quota FIRST (before any payments)
-            $quota = Quota::create([
-                'numero' => $month,
-                'year' => $year,
-            ]);
-
-            Log::info("Cuota creada para mes {$month}/{$year}", [
-                'quota_id' => $quota->id,
-            ]);
-
-            // Count clients for notification payload
-            $clientCount = Client::count();
-
-            // Dispatch job to generate payments in chunks
-            // This keeps the HTTP request fast and handles large client lists
-            GenerateQuotaPayments::dispatch($quota->id, $clientCount);
 
             return [
                 'created' => true,
-                'quota' => $quota,
-                'message' => "Cuota #{$quota->id} generada exitosamente para {$month}/{$year}. Pagos en proceso.",
+                'quota' => Quota::create([
+                    'numero' => $month,
+                    'year' => $year,
+                ]),
             ];
         });
+
+        /** @var Quota $quota */
+        $quota = $result['quota'];
+
+        if (! $result['created']) {
+            Log::info("Cuota ya existe para mes {$month}/{$year}", [
+                'quota_id' => $quota->id,
+            ]);
+
+            return [
+                'created' => false,
+                'quota' => $quota,
+                'message' => "La cuota ya existe para el período {$month}/{$year}.",
+            ];
+        }
+
+        Log::info("Cuota creada para mes {$month}/{$year}", [
+            'quota_id' => $quota->id,
+        ]);
+
+        // Count clients for the notification payload
+        $clientCount = Client::count();
+
+        // Dispatch AFTER the transaction committed. Dispatching inside the
+        // transaction lets the worker run before the quota row exists.
+        GenerateQuotaPayments::dispatch($quota->id, $clientCount);
+
+        return [
+            'created' => true,
+            'quota' => $quota,
+            'message' => "Cuota #{$quota->id} generada exitosamente para {$month}/{$year}. Pagos en proceso.",
+        ];
     }
 }
