@@ -44,10 +44,30 @@
                         <x-ui-badge :variant="$statusVariant">{{ str_replace('_', ' ', $status) }}</x-ui-badge>
                     </td>
                     <td class="px-4 py-3.5">
+                        @php
+                            $payUrl = $payment->token ? route('pay.show', $payment->token) : null;
+                            $phone = preg_replace('/\D+/', '', (string) ($client?->telefono ?? ''));
+                            $message = $payUrl
+                                ? rawurlencode('Hola '.($client?->nombre ?? '').', podés pagar la cuota '
+                                    .($payment->cuota?->numero ?? '').'/'.($payment->cuota?->year ?? '')
+                                    .' por acá: '.$payUrl)
+                                : null;
+                            $whatsappUrl = ($payUrl && $phone !== '') ? "https://wa.me/{$phone}?text={$message}" : null;
+                        @endphp
                         <div class="flex items-center justify-end gap-1">
                             <a href="{{ route('payments.show', $payment->id) }}" class="p-2 rounded-[6px] text-muted hover:bg-dark-elevated hover:text-text-primary" title="View">
                                 <x-icon name="eye" class="w-4 h-4" />
                             </a>
+                            @if ($payUrl)
+                                <a href="{{ $payUrl }}" target="_blank" rel="noopener" class="p-2 rounded-[6px] text-muted hover:bg-accent/10 hover:text-accent" title="Payment link">
+                                    <x-icon name="link" class="w-4 h-4" />
+                                </a>
+                                @if ($whatsappUrl)
+                                    <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="p-2 rounded-[6px] text-muted hover:bg-success/10 hover:text-success" title="Send by WhatsApp">
+                                        <x-icon name="bell" class="w-4 h-4" />
+                                    </a>
+                                @endif
+                            @endif
                             @if ($payment->estado == 1)
                                 <span class="p-2 text-muted cursor-not-allowed" title="Already paid">
                                     <x-icon name="check" class="w-4 h-4" />
