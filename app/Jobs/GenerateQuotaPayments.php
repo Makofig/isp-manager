@@ -9,13 +9,13 @@ use App\Models\User;
 use App\Notifications\QuotaGenerated;
 use App\Services\Payments\DueDateCalculator;
 use App\Services\Payments\MpPricingService;
+use App\Services\Payments\PaymentLinkService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Str;
 
 class GenerateQuotaPayments implements ShouldQueue
 {
@@ -48,11 +48,12 @@ class GenerateQuotaPayments implements ShouldQueue
 
         $dueDate = app(DueDateCalculator::class)->forQuota($quota)->toDateString();
         $pricing = app(MpPricingService::class);
+        $links = app(PaymentLinkService::class);
         $processed = 0;
 
         // Chunked processing for large client lists
         Client::with('contract')
-            ->chunk(100, function ($clients) use (&$processed, $quota, $dueDate, $pricing) {
+            ->chunk(100, function ($clients) use (&$processed, $quota, $dueDate, $pricing, $links) {
                 foreach ($clients as $client) {
                     $base = (float) ($client->contract?->costo ?? 0);
 
@@ -79,7 +80,7 @@ class GenerateQuotaPayments implements ShouldQueue
                             'fecha_vencimiento' => $dueDate,
                             'fecha_pago' => null,
                             'comentario' => null,
-                            'token' => Str::random(48),
+                            'token' => $links->newToken(),
                         ]
                     );
 
