@@ -38,6 +38,8 @@ return [
         'access_token' => env('MP_ACCESS_TOKEN'),
         'public_key' => env('MP_PUBLIC_KEY'),
         'webhook_secret' => env('MP_WEBHOOK_SECRET'),
+        'api_base' => env('MP_API_BASE', 'https://api.mercadopago.com'),
+        'webhook_url' => env('MP_WEBHOOK_URL'),
         'currency' => env('MP_CURRENCY', 'ARS'),
         'country' => env('MP_COUNTRY', 'AR'),
         'sandbox' => (bool) env('MP_SANDBOX', true),
