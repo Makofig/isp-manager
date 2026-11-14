@@ -4,8 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/**
+ * @property-read Contracts|null $contract
+ * @property-read Access_Point|null $accessPoint
+ */
 class Client extends Model
 {
     // borrado lógico
@@ -35,19 +41,19 @@ class Client extends Model
     ];
 
     // Relación con el modelo de contratos uno a uno.
-    public function contract()
+    public function contract(): BelongsTo
     {
         return $this->belongsTo(Contracts::class, 'id_plan');
     }
 
     // Relación con el modelo de pagos uno a muchos.
-    public function pagos()
+    public function pagos(): HasMany
     {
         return $this->hasMany(Payments::class, 'id_cliente');
     }
 
     // Relación con el modelo de puntos de acceso uno a uno.
-    public function accessPoint()
+    public function accessPoint(): BelongsTo
     {
         return $this->belongsTo(Access_Point::class, 'id_point');
     }
