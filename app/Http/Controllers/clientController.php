@@ -71,6 +71,7 @@ class clientController extends Controller
         $validated = $request->validate([
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
             'ip_address' => 'nullable|ip|unique:cliente,ip',
             'phone' => 'required|string|max:20',
             'contracts_id' => 'required|exists:plan,id',
@@ -81,6 +82,8 @@ class clientController extends Controller
             // Mensajes personalizados
             'first_name.required' => 'The name cannot be empty.',
             'last_name.required' => 'The surname cannot be empty.',
+            'email.required' => 'The email is required.',
+            'email.email' => 'The email must be a valid address.',
             'phone.required' => 'A phone number is required.',
             'contracts_id.required' => 'You must select a contract.',
             'contracts_id.exists' => 'The selected contract is not valid.',
@@ -102,6 +105,7 @@ class clientController extends Controller
             'id_point' => $validated['access_point_id'],
             'nombre' => $validated['first_name'],
             'apellido' => $validated['last_name'],
+            'email' => $validated['email'],
             'direccion' => $validated['street_address'],
             'telefono' => $validated['phone'],
             'ip' => $validated['ip_address'],
@@ -149,6 +153,7 @@ class clientController extends Controller
         $validated = $request->validate([
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
             'ip_address' => 'nullable|ip|unique:cliente,ip,' . $id,
             'phone' => 'required|string|max:20',
             'contracts_id' => 'required|exists:plan,id',
@@ -159,6 +164,8 @@ class clientController extends Controller
             // Mensajes personalizados
             'first_name.required' => 'The name cannot be empty.',
             'last_name.required' => 'The surname cannot be empty.',
+            'email.required' => 'The email is required.',
+            'email.email' => 'The email must be a valid address.',
             'phone.required' => 'A phone number is required.',
             'contracts_id.required' => 'You must select a contract.',
             'contracts_id.exists' => 'The selected contract is not valid.',
@@ -190,6 +197,7 @@ class clientController extends Controller
             'id_point' => $validated['access_point_id'],
             'nombre' => $validated['first_name'],
             'apellido' => $validated['last_name'],
+            'email' => $validated['email'],
             'direccion' => $validated['street_address'],
             'telefono' => $validated['phone'],
             'ip' => $validated['ip_address'],

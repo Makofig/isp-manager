@@ -39,6 +39,19 @@
                     <x-ui-input type="number" name="megabytes" label="Bandwidth (MB)" placeholder="100" :value="old('megabytes', $contract->megabytes)" :error="$errors->first('megabytes')" />
                     <x-ui-input type="text" name="price" label="Price" placeholder="299.99" :value="old('price', $contract->costo)" :error="$errors->first('price')" />
                 </div>
+
+                <div class="rounded-[8px] border border-dark-border bg-dark-elevated/40 p-4">
+                    <p class="text-xs text-muted">
+                        Mercado Pago price
+                        ({{ config('payments.mp_fee_percent') }}% fee + {{ config('payments.mp_fee_iva_percent') }}% IVA)
+                    </p>
+                    <p class="text-lg font-medium text-text-primary mt-1" id="mp-price-preview">
+                        ${{ number_format((float) ($contract->costo_mp ?? 0), 2) }}
+                    </p>
+                    <p class="text-xs text-muted mt-1">
+                        Customers who pay online cover the commission. Cash payments keep the base price.
+                    </p>
+                </div>
             </div>
 
             <!-- Actions -->
@@ -48,4 +61,24 @@
             </div>
         </form>
     </div>
+
+    <script>
+        (function () {
+            const base = document.querySelector('input[name="price"]');
+            const out = document.getElementById('mp-price-preview');
+            const rate = (@json(config('payments.mp_fee_percent')) / 100)
+                * (1 + @json(config('payments.mp_fee_iva_percent')) / 100);
+            const money = (n) => '$' + n.toLocaleString('es-AR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            });
+            const render = () => {
+                const value = parseFloat(base.value);
+                out.textContent = (isFinite(value) && value > 0)
+                    ? money(value / (1 - rate))
+                    : '—';
+            };
+            base.addEventListener('input', render);
+        })();
+    </script>
 </x-app-layout>

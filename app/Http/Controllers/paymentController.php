@@ -91,8 +91,14 @@ class paymentController extends Controller
         // so we set it explicitly below instead of through the validated array)
         $payment->update($data);
 
-        // Explicitly set estado (not through mass assignment, use forceFill)
-        $payment->forceFill(['estado' => 1])->save();
+        // Explicitly set estado (not through mass assignment, use forceFill).
+        // A manual registration is always a cash/presencial collection.
+        $payment->forceFill([
+            'estado' => 1,
+            'estado_cobro' => 'pagado',
+            'canal_cobro' => 'presencial',
+            'pagado_en' => now(),
+        ])->save();
 
         return redirect()->route('clients.show', $payment->id_cliente)->with('success', 'Payment updated successfully.');
     }

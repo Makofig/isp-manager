@@ -8,6 +8,7 @@
                     <th scope="col" class="px-4 py-3 text-left text-[11px] font-medium text-muted uppercase tracking-wider">Amount</th>
                     <th scope="col" class="px-4 py-3 text-left text-[11px] font-medium text-muted uppercase tracking-wider">Paid</th>
                     <th scope="col" class="px-4 py-3 text-left text-[11px] font-medium text-muted uppercase tracking-wider">Payment Date</th>
+                    <th scope="col" class="px-4 py-3 text-left text-[11px] font-medium text-muted uppercase tracking-wider">Due</th>
                     <th scope="col" class="px-4 py-3 text-left text-[11px] font-medium text-muted uppercase tracking-wider">Status</th>
                     <th scope="col" class="px-4 py-3 text-right text-[11px] font-medium text-muted uppercase tracking-wider">Actions</th>
                 </tr>
@@ -28,11 +29,19 @@
                         <span class="text-sm text-text-secondary">{{ $payment->fecha_pago ?? '—' }}</span>
                     </td>
                     <td class="px-4 py-3.5">
-                        @if ($payment->estado == 1)
-                            <x-ui-badge variant="success">PAID</x-ui-badge>
-                        @else
-                            <x-ui-badge variant="danger">DUE</x-ui-badge>
-                        @endif
+                        <span class="text-sm text-text-secondary">{{ $payment->fecha_vencimiento?->format('Y-m-d') ?? '—' }}</span>
+                    </td>
+                    <td class="px-4 py-3.5">
+                        @php
+                            $status = $payment->estado_cobro ?? ($payment->estado == 1 ? 'pagado' : 'pendiente');
+                            $statusVariant = match ($status) {
+                                'pagado' => 'success',
+                                'vencido', 'rechazado' => 'danger',
+                                'en_proceso' => 'info',
+                                default => 'warning',
+                            };
+                        @endphp
+                        <x-ui-badge :variant="$statusVariant">{{ str_replace('_', ' ', $status) }}</x-ui-badge>
                     </td>
                     <td class="px-4 py-3.5">
                         <div class="flex items-center justify-end gap-1">
@@ -55,7 +64,7 @@
             </tbody>
             @else
             <tr>
-                <td colspan="6" class="px-4 py-12">
+                <td colspan="7" class="px-4 py-12">
                     <x-ui-empty-state title="No payments found" description="No payment information available for this client." />
                 </td>
             </tr>

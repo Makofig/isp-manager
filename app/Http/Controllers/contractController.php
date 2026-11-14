@@ -98,7 +98,8 @@ class contractController extends Controller
             'price.required' => 'The price is mandatory.',
         ]);
 
-        Contracts::where('id', $id)->update([
+        // Usamos la instancia para que el modelo recalcule costo_mp
+        $contract->update([
             'nombre' => $validated['name'],
             'megabytes' => $validated['megabytes'],
             'costo' => $validated['price'],
