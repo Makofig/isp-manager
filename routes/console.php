@@ -20,3 +20,6 @@ Schedule::command('payments:mark-overdue')->dailyAt('00:10');
 
 // Scheduler: notify admins about payments overdue by 30+ days
 Schedule::command('payments:remind-overdue --days=30')->dailyAt('08:00');
+
+// Scheduler: reconcile Mercado Pago payments stuck in "en_proceso" state
+Schedule::command('mp:sync --days=1')->everyFifteenMinutes();
