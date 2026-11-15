@@ -3,6 +3,7 @@
 namespace App\Services\MercadoPago;
 
 use App\Models\Payments;
+use Illuminate\Http\Request;
 
 /**
  * Payment gateway boundary.
@@ -25,4 +26,11 @@ interface MercadoPagoGateway
      * @throws MercadoPagoException
      */
     public function getPayment(string $paymentId): PaymentResult;
+
+    /**
+     * Validate the HMAC-SHA256 signature of an incoming webhook request.
+     *
+     * Returns false when headers are missing or the signature does not match.
+     */
+    public function validateWebhookSignature(Request $request): bool;
 }

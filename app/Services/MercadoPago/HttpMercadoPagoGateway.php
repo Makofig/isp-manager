@@ -6,6 +6,7 @@ use App\Models\Payments;
 use App\Services\Payments\MpPricingService;
 use App\Services\Payments\PaymentLinkService;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -65,6 +66,38 @@ class HttpMercadoPagoGateway implements MercadoPagoGateway
         }
 
         return PaymentResult::fromArray($response->json() ?? []);
+    }
+
+    public function validateWebhookSignature(Request $request): bool
+    {
+        $signatureHeader = $request->header('x-signature');
+        $requestId = $request->header('x-request-id');
+
+        if ($signatureHeader === null || $requestId === null) {
+            return false;
+        }
+
+        $parts = $this->parseSignatureHeader($signatureHeader);
+
+        if (! isset($parts['ts']) || ! isset($parts['v1'])) {
+            return false;
+        }
+
+        $dataId = $request->input('data.id');
+
+        if ($dataId === null) {
+            return false;
+        }
+
+        $manifest = "id:{$dataId};request-id:{$requestId};ts:{$parts['ts']};";
+
+        $expected = hash_hmac(
+            'sha256',
+            $manifest,
+            config('services.mercadopago.webhook_secret'),
+        );
+
+        return hash_equals($expected, $parts['v1']);
     }
 
     /**
@@ -173,5 +206,26 @@ class HttpMercadoPagoGateway implements MercadoPagoGateway
         $url = (string) config('services.mercadopago.webhook_url', '');
 
         return $url === '' ? null : $url;
+    }
+
+    /**
+     * Parse the x-signature header into key-value pairs.
+     *
+     * @return array<string, string>
+     */
+    private function parseSignatureHeader(string $header): array
+    {
+        $result = [];
+
+        foreach (explode(',', $header) as $pair) {
+            $pair = trim($pair);
+
+            if (str_contains($pair, '=')) {
+                [$key, $value] = explode('=', $pair, 2);
+                $result[trim($key)] = trim($value);
+            }
+        }
+
+        return $result;
     }
 }
