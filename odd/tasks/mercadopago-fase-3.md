@@ -17,13 +17,18 @@
 
 | ID | Specs | Estado | Commit |
 |----|-------|--------|--------|
-| T1 | S1 | Reminder command + notification + dedupe table | pendiente |
-| T2 | S2 | Client token + public client payments page | pendiente |
-| T3 | S3 | Preapproval in gateway + command | pendiente |
-| T4 | S4 | Auto-suspend + auto-reactivate commands | pendiente |
-| T5 | S5 | Reconciliation Livewire panel | pendiente |
-| T6 | S6 | Tests + pint + phpstan | pendiente |
+| T1 | S1 | ✅ completed | 0765633 |
+| T2 | S2 | ✅ completed | 0765633 |
+| T3 | S3 | ✅ completed | 961e473 |
+| T4 | S4 | ✅ completed | 961e473 |
+| T5 | S5 | ✅ completed | bdb9395 |
+| T6 | S6 | ✅ completed | a0fe053 |
 
 ## Log
 
 **L1 (2026-11-15):** usuario pidió continuar con Fase 3 (recordatorios, autoservicio, preapproval, suspensión automática, conciliación).
+
+**L2 (2026-11-15):** Fase 3 implementada en 3 workers paralelos (T1+T2, T3+T4, T5). Bugs encontrados y corregidos:
+- `PaymentRecordatorio` modelo: faltaba `$timestamps = false` — la migración no tiene `created_at`/`updated_at`, el `create()` intentaba insertar esas columnas y fallaba silenciosamente.
+- `Client` modelo: faltaba cast booleano para `is_banned` — PHPUnit `assertTrue`/`assertFalse` recibía enteros (0/1) en vez de booleanos estrictos.
+- Tests: 55 tests pasan (44 previos + 11 nuevos de Fase 3), pint y phpstan limpios.
