@@ -2,6 +2,7 @@
 
 namespace App\Services\MercadoPago;
 
+use App\Models\Client;
 use App\Models\Payments;
 use App\Services\Payments\MpPricingService;
 use App\Services\Payments\PaymentLinkService;
@@ -98,6 +99,29 @@ class HttpMercadoPagoGateway implements MercadoPagoGateway
         );
 
         return hash_equals($expected, $parts['v1']);
+    }
+
+    public function createPreapproval(Client $client, float $amount, string $description): string
+    {
+        $response = $this->request(
+            'preapproval creation',
+            fn () => Http::withToken($this->accessToken())
+                ->acceptJson()
+                ->timeout(15)
+                ->post($this->baseUrl() . '/v1/subscription', $this->preapprovalPayload($client, $amount, $description))
+        );
+
+        if ($response->failed()) {
+            throw MercadoPagoException::fromResponse(
+                'preapproval creation',
+                $response->status(),
+                $response->body()
+            );
+        }
+
+        $data = $response->json() ?? [];
+
+        return $data['id'] ?? '';
     }
 
     /**
@@ -227,5 +251,21 @@ class HttpMercadoPagoGateway implements MercadoPagoGateway
         }
 
         return $result;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function preapprovalPayload(Client $client, float $amount, string $description): array
+    {
+        return [
+            'external_reference' => "cliente:{$client->id}",
+            'reason' => $description,
+            'back_url' => route('dashboard'),
+            'transaction_amount' => $amount,
+            'repetition_frequency' => 1,
+            'repetition_frequency_type' => 'months',
+            'billing_method' => 'credit_card',
+        ];
     }
 }

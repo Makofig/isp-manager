@@ -32,4 +32,21 @@ return [
 
     // Days after the due date before an unpaid quota counts as overdue.
     'grace_days' => (int) env('PAYMENT_GRACE_DAYS', 0),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Auto-suspend
+    |--------------------------------------------------------------------------
+    |
+    | Automatically suspend clients with overdue payments beyond the configured
+    | number of days. Disabled by default — enable explicitly when ready.
+    |
+    */
+
+    // Auto-suspend clients with overdue payments beyond this many days.
+    // Set to false to disable auto-suspend entirely.
+    'auto_suspend_days' => (int) env('PAYMENT_AUTO_SUSPEND_DAYS', 30),
+
+    // Enable/disable automatic suspension (default: disabled)
+    'auto_suspend_enabled' => (bool) env('PAYMENT_AUTO_SUSPEND_ENABLED', false),
 ];

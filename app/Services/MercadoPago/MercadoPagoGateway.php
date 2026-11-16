@@ -2,6 +2,7 @@
 
 namespace App\Services\MercadoPago;
 
+use App\Models\Client;
 use App\Models\Payments;
 use Illuminate\Http\Request;
 
@@ -33,4 +34,11 @@ interface MercadoPagoGateway
      * Returns false when headers are missing or the signature does not match.
      */
     public function validateWebhookSignature(Request $request): bool;
+
+    /**
+     * Create a preapproval subscription for automatic debit.
+     *
+     * @throws MercadoPagoException
+     */
+    public function createPreapproval(Client $client, float $amount, string $description): string;
 }
