@@ -23,3 +23,12 @@ Schedule::command('payments:remind-overdue --days=30')->dailyAt('08:00');
 
 // Scheduler: reconcile Mercado Pago payments stuck in "en_proceso" state
 Schedule::command('mp:sync --days=1')->everyFifteenMinutes();
+
+// Scheduler: auto-suspend clients with overdue payments beyond configured threshold
+Schedule::command('clients:auto-suspend')->dailyAt('00:15');
+
+// Scheduler: auto-reactivate clients whose overdue payments are resolved
+Schedule::command('clients:auto-reactivate')->dailyAt('06:00');
+
+// Scheduler: send client email reminders for due and overdue payments
+Schedule::command('payments:send-reminders')->dailyAt('09:00');

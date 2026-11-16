@@ -7,8 +7,21 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Notifications\Notifiable;
 
 /**
+ * @property int $id
+ * @property int|null $id_plan
+ * @property int|null $id_point
+ * @property string|null $nombre
+ * @property string|null $apellido
+ * @property string|null $email
+ * @property string|null $direccion
+ * @property string|null $telefono
+ * @property string|null $ip
+ * @property string|null $imagen
+ * @property bool $is_banned
+ * @property string|null $mp_client_token
  * @property-read Contracts|null $contract
  * @property-read Access_Point|null $accessPoint
  */
@@ -16,6 +29,7 @@ class Client extends Model
 {
     // borrado lógico
     use HasFactory;
+    use Notifiable;
     use SoftDeletes;
 
     // Nombre de la tabla
@@ -38,7 +52,16 @@ class Client extends Model
         'ip',
         'imagen',
         'is_banned',
+        'mp_client_token',
+        'mp_preapproval_id',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_banned' => 'boolean',
+        ];
+    }
 
     // Relación con el modelo de contratos uno a uno.
     public function contract(): BelongsTo

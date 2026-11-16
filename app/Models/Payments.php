@@ -113,6 +113,12 @@ class Payments extends Model
         return $this->hasMany(PaymentAttempt::class, 'id_pago');
     }
 
+    // Recordatorios enviados para este pago
+    public function recordatorios(): HasMany
+    {
+        return $this->hasMany(PaymentRecordatorio::class, 'id_pago');
+    }
+
     /**
      * Amount still owed for this payment.
      */

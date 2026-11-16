@@ -7,6 +7,7 @@ use App\Http\Controllers\contractController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\paymentController;
+use App\Http\Controllers\PublicClientPaymentsController;
 use App\Http\Controllers\PublicPaymentController;
 use App\Http\Controllers\quotaController;
 use App\Livewire\QuotaCreate;
@@ -24,6 +25,12 @@ Route::middleware('throttle:10,1')->group(function () {
     Route::get('/p/{token}', [PublicPaymentController::class, 'show'])->name('pay.show');
     Route::post('/p/{token}/pay', [PublicPaymentController::class, 'pay'])->name('pay.checkout');
     Route::get('/p/{token}/gracias', [PublicPaymentController::class, 'thanks'])->name('pay.thanks');
+});
+
+// Public client payments page. The opaque client token is the only credential.
+Route::middleware('throttle:10,1')->group(function () {
+    Route::get('/cliente/{client_token}', [PublicClientPaymentsController::class, 'show'])->name('client.payments');
+    Route::post('/cliente/{client_token}/pay/{paymentId}', [PublicClientPaymentsController::class, 'pay'])->name('client.pay');
 });
 
 Route::middleware([
@@ -140,4 +147,15 @@ Route::middleware([
     'verified',
 ])->group(function () {
     Route::get('/admin', fn () => view('admin.index'))->name('admin');
+});
+
+// Reconciliation panel — Mercado Pago
+Route::middleware([
+    'auth:sanctum',
+    config('jetstream.auth_session'),
+    'verified',
+])->group(function () {
+    Route::get('/admin/reconciliation', function () {
+        return view('reconciliation.index');
+    })->name('reconciliation.index');
 });
