@@ -10,15 +10,11 @@ return new class extends Migration
     {
         Schema::create('payment_recordatorios', function (Blueprint $table) {
             $table->id();
-            $table->unsignedInteger('id_pago');
+            $table->foreignId('id_pago')->constrained('pagos')->cascadeOnDelete();
             $table->string('reminder_type', 10);
             $table->timestamp('sent_at')->nullable();
 
             $table->unique(['id_pago', 'reminder_type']);
-
-            $table->foreign('id_pago')
-                ->references('id')->on('pagos')
-                ->cascadeOnDelete();
         });
     }
 
