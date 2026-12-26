@@ -34,7 +34,7 @@ class GenerateMonthlyQuotas extends Command
 
         $result = app(QuotaGenerationService::class)->handle($year, $month);
 
-        if ($result['created']) {
+        if ($result['created'] || $result['resumed']) {
             $this->info("✅ {$result['message']}");
         } else {
             $this->warn("⚠️ {$result['message']}");

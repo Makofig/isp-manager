@@ -265,6 +265,56 @@ php artisan mp:preapproval --client-id=<id>
 php artisan plans:sync-mp-prices
 ```
 
+### Queue Worker
+
+La generación de pagos de una cuota se ejecuta en segundo plano con la cola `database`. **Sin un worker activo, la cuota se crea pero los pagos quedan en cola y el panel de generación no avanza.** En producción el worker debe correr como proceso permanente (Supervisor), independiente de la sesión SSH.
+
+Usá `deploy/supervisor/intersys-worker.conf` como base:
+
+```ini
+[program:intersys-worker]
+process_name=%(program_name)s_%(process_num)02d
+directory=/var/www/intersys_laravel
+command=/usr/bin/php artisan queue:work database --queue=default --sleep=3 --tries=1 --timeout=300 --max-time=3600
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+user=www-data
+numprocs=1
+redirect_stderr=true
+stdout_logfile=/var/www/intersys_laravel/storage/logs/worker.log
+stdout_logfile_maxbytes=20MB
+stdout_logfile_backups=5
+stopwaitsecs=600
+```
+
+```bash
+# Instalar / actualizar el worker
+sudo cp deploy/supervisor/intersys-worker.conf /etc/supervisor/conf.d/intersys-worker.conf
+sudo supervisorctl reread
+sudo supervisorctl update
+sudo supervisorctl status intersys-worker
+
+# Scheduler: una única entrada en el crontab de www-data
+# * * * * * cd /var/www/intersys_laravel && /usr/bin/php artisan schedule:run >> storage/logs/schedule.log 2>&1
+```
+
+Consideraciones:
+
+- `DB_QUEUE_RETRY_AFTER` (default 360 en `config/queue.php`) debe ser mayor que el `--timeout` del worker (300) para que un job no se re-ejecute mientras sigue procesando.
+- El worker necesita permisos de escritura de `www-data` en `storage/` y `bootstrap/cache/`.
+- En Docker, el servicio `queue` de `docker-compose.yml` ya ejecuta el worker.
+- El panel de generación muestra el avance (porcentaje, clientes procesados/total y cliente actual). Si el job queda en cola sin worker, avisa a los ~20 s; si deja de reportar avance, avisa a los ~2 min y permite reintentar.
+
+Diagnóstico rápido:
+
+```bash
+sudo supervisorctl status
+sudo -u www-data php artisan queue:failed
+tail -n 50 storage/logs/worker.log
+```
+
 ### Rutas públicas de pago
 
 | Ruta | Descripción |

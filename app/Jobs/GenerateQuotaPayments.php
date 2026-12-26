@@ -10,12 +10,14 @@ use App\Notifications\QuotaGenerated;
 use App\Services\Payments\DueDateCalculator;
 use App\Services\Payments\MpPricingService;
 use App\Services\Payments\PaymentLinkService;
+use App\Services\Payments\QuotaProgress;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class GenerateQuotaPayments implements ShouldQueue
 {
@@ -43,6 +45,8 @@ class GenerateQuotaPayments implements ShouldQueue
         $quota = Quota::find($this->quotaId);
 
         if (! $quota) {
+            QuotaProgress::fail($this->quotaId, "Quota #{$this->quotaId} not found.");
+
             return;
         }
 
@@ -50,10 +54,13 @@ class GenerateQuotaPayments implements ShouldQueue
         $pricing = app(MpPricingService::class);
         $links = app(PaymentLinkService::class);
         $processed = 0;
+        $total = Client::count();
+
+        QuotaProgress::processing($this->quotaId, $total);
 
         // Chunked processing for large client lists
         Client::with('contract')
-            ->chunk(100, function ($clients) use (&$processed, $quota, $dueDate, $pricing, $links) {
+            ->chunk(100, function ($clients) use (&$processed, $quota, $dueDate, $pricing, $links, $total) {
                 foreach ($clients as $client) {
                     $base = (float) ($client->contract?->costo ?? 0);
 
@@ -85,27 +92,48 @@ class GenerateQuotaPayments implements ShouldQueue
                     );
 
                     $processed++;
+
+                    QuotaProgress::advance(
+                        $this->quotaId,
+                        $processed,
+                        $total,
+                        $this->clientName($client)
+                    );
                 }
-
-                // Update progress cache for polling UI
-                $progress = $this->clientCount > 0
-                    ? intval(($processed / $this->clientCount) * 100)
-                    : 100;
-
-                Cache::put(
-                    "quota_progress_{$this->quotaId}",
-                    $progress,
-                    now()->addMinutes(30)
-                );
             });
 
         // Mark job as complete
-        Cache::put("quota_progress_{$this->quotaId}", 100);
+        QuotaProgress::complete($this->quotaId, $total, $processed);
 
-        // Dispatch notification to admin users only
-        $adminUser = User::where('role', 'admin')->first();
-        if ($adminUser) {
-            $adminUser->notify(new QuotaGenerated($quota, $this->clientCount));
+        // Dispatch notification to admin users only. A notification failure
+        // (for example SMTP down) must never mark the payment generation as
+        // failed after every payment was already created.
+        try {
+            $adminUser = User::where('role', 'admin')->first();
+
+            if ($adminUser) {
+                $adminUser->notify(new QuotaGenerated($quota, $total));
+            }
+        } catch (Throwable $exception) {
+            Log::warning('QuotaGenerated notification failed after generation', [
+                'quota_id' => $quota->id,
+                'error' => $exception->getMessage(),
+            ]);
         }
+    }
+
+    /**
+     * Mark the progress cache as failed when the job fails permanently.
+     */
+    public function failed(Throwable $exception): void
+    {
+        QuotaProgress::fail($this->quotaId, $exception->getMessage());
+    }
+
+    private function clientName(Client $client): string
+    {
+        $name = trim(($client->nombre ?? '') . ' ' . ($client->apellido ?? ''));
+
+        return $name !== '' ? $name : "Client #{$client->id}";
     }
 }
